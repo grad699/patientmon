@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f2f2f7">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="PatientMon">
+  <title>Smart Patient Monitor</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon-512.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-tab="iv">
+  <!-- Splash screen shown while the app opens -->
+  <div id="splash" class="splash" aria-hidden="true">
+    <img src="icon.svg" alt="">
+    <h1>Smart Patient Monitor</h1>
+    <p>IV monitoring &amp; assistive bed</p>
+  </div>
+
+  <header>
+    <img src="icon.svg" alt="" class="logo">
+    <div class="titles">
+      <h1>Smart Patient Monitor</h1>
+      <p id="subtitle">IV Monitoring</p>
+    </div>
+    <span id="summary" class="summary" hidden></span>
+  </header>
+
+  <div id="alert" class="alert" hidden></div>
+
+  <!-- IV and Bed tabs share the same patient cards; CSS hides the other half. -->
+  <div id="empty" class="empty" hidden>
+    <svg viewBox="0 0 24 24"><path d="M12 2.7S5 10 5 14.5a7 7 0 0 0 14 0C19 10 12 2.7 12 2.7z"/><path d="M12 11v6M9 14h6"/></svg>
+    <h2>No patients yet</h2>
+    <p>Add a patient to start IV monitoring and bed control.</p>
+    <button id="add-empty">+ Add patient</button>
+  </div>
+  <main id="patients"></main>
+
+  <button id="add" class="fab" aria-label="Add patient">+</button>
+
+  <nav class="tabbar">
+    <button data-tab="iv">
+      <svg viewBox="0 0 24 24"><path d="M12 2.7S5 10 5 14.5a7 7 0 0 0 14 0C19 10 12 2.7 12 2.7z"/></svg>
+      <span>IV Monitor</span>
+      <b id="iv-count" class="count" hidden></b>
+    </button>
+    <button data-tab="bed">
+      <svg viewBox="0 0 24 24"><path d="M3 18V6M3 14h18v4M21 14v-1a3 3 0 0 0-3-3h-7v4"/><circle cx="7" cy="11" r="1.8"/></svg>
+      <span>Bed</span>
+    </button>
+  </nav>
+
+  <dialog id="add-dlg">
+    <form method="dialog" id="add-form">
+      <h2>Add patient</h2>
+      <label>Patient name <input name="name" required maxlength="40" autocomplete="off"></label>
+      <label>Bed number <input name="bed" required maxlength="20" placeholder="e.g. 105" autocomplete="off"></label>
+      <!-- Option chips (styled radio buttons) instead of browser dropdowns -->
+      <div class="field">
+        <span class="field-label">IV bottle</span>
+        <div class="chips" role="radiogroup" aria-label="IV bottle">
+          <label><input type="radio" name="type" value="Glucose" checked><span>Glucose</span></label>
+          <label><input type="radio" name="type" value="Saline"><span>Saline</span></label>
+          <label><input type="radio" name="type" value="Ringer Lactate"><span>Ringer Lactate</span></label>
+        </div>
+      </div>
+      <div class="field">
+        <span class="field-label">Bottle size</span>
+        <div class="chips" role="radiogroup" aria-label="Bottle size">
+          <label><input type="radio" name="cap" value="250"><span>250 ml</span></label>
+          <label><input type="radio" name="cap" value="500" checked><span>500 ml</span></label>
+          <label><input type="radio" name="cap" value="1000"><span>1000 ml</span></label>
+        </div>
+      </div>
+      <div class="field">
+        <span class="field-label">IV timer (how long the bottle runs)</span>
+        <div class="timer">
+          <div class="stepper" data-min="0" data-max="24" data-step="1" data-unit="h">
+            <button type="button" class="dec" aria-label="Less hours">−</button>
+            <output>2 h</output>
+            <button type="button" class="inc" aria-label="More hours">+</button>
+            <input type="hidden" name="hrs" value="2">
+          </div>
+          <div class="stepper" data-min="0" data-max="55" data-step="5" data-unit="min">
+            <button type="button" class="dec" aria-label="Less minutes">−</button>
+            <output>0 min</output>
+            <button type="button" class="inc" aria-label="More minutes">+</button>
+            <input type="hidden" name="mins" value="0">
+          </div>
+        </div>
+      </div>
+      <div class="field">
+        <span class="field-label">Alert me before it ends</span>
+        <div class="chips" role="radiogroup" aria-label="Alert before end">
+          <label><input type="radio" name="alertMin" value="5"><span>5 min</span></label>
+          <label><input type="radio" name="alertMin" value="10" checked><span>10 min</span></label>
+          <label><input type="radio" name="alertMin" value="15"><span>15 min</span></label>
+          <label><input type="radio" name="alertMin" value="30"><span>30 min</span></label>
+          <label><input type="radio" name="alertMin" value="60"><span>1 hour</span></label>
+        </div>
+      </div>
+      <label class="check"><input name="start" type="checkbox" checked> Start IV now</label>
+      <div class="dlg-btns">
+        <button value="cancel" formnovalidate class="stop">Cancel</button>
+        <button value="ok">Add</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="confirm-dlg">
+    <form method="dialog">
+      <h2>Remove patient?</h2>
+      <p id="confirm-msg" class="confirm-msg"></p>
+      <div class="dlg-btns">
+        <button value="no" class="stop">Cancel</button>
+        <button value="yes" class="danger">Remove</button>
+      </div>
+    </form>
+  </dialog>
+
+  <template id="card-tpl">
+    <article class="card">
+      <div class="card-head">
+        <div>
+          <h2 class="name"></h2>
+          <small class="bed-no"></small>
+        </div>
+        <div class="head-right">
+          <span class="badge"></span>
+          <button class="remove" aria-label="Remove patient">✕</button>
+        </div>
+      </div>
+
+      <div class="row iv-row">
+        <div class="bottle"><div class="fluid"></div></div>
+        <div class="info">
+          <div class="fluid-type"></div>
+          <div class="pct"></div>
+          <div class="ml"></div>
+          <div class="eta"></div>
+          <div class="btns">
+            <button class="toggle"></button>
+            <button class="replace">Replace bottle</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="row lift-row">
+        <div class="bedviz"><div class="back"></div><div class="base"></div></div>
+        <div class="info">
+          <div class="angle"></div>
+          <div class="lift-state"></div>
+          <div class="btns">
+            <button class="up">Sit up</button>
+            <button class="stop">Stop</button>
+            <button class="down">Lie down</button>
+          </div>
+        </div>
+      </div>
+    </article>
+  </template>
+
+  <script src="app.js"></script>
+</body>
+</html>
